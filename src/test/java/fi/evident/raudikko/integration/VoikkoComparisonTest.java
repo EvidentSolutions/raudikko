@@ -36,6 +36,7 @@ import fi.evident.raudikko.Analysis;
 import fi.evident.raudikko.Analyzer;
 import fi.evident.raudikko.Morphology;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -66,8 +67,8 @@ public class VoikkoComparisonTest {
 
     @BeforeAll
     void setupVoikko() {
-        var voikkoPath = System.getenv("VOIKKO_LIBRARY_PATH");
-        assumeTrue(voikkoPath != null, "VOIKKO_LIBRARY_PATH not defined, skipping voikko tests");
+        var voikkoPath = findVoikkoLibraryPath();
+        assumeTrue(voikkoPath != null, "Could not locate libvoikko native library; set VOIKKO_LIBRARY_PATH to point to its directory, or skip voikko tests");
         Voikko.addLibraryPath(voikkoPath);
 
         var morphologyUrl = getClass().getResource("/morpho/5/mor-morpho/mor.vfst");
@@ -91,6 +92,42 @@ public class VoikkoComparisonTest {
     void releaseVoikko() {
         if (voikko != null)
             voikko.terminate();
+    }
+
+    /**
+     * Returns the directory containing the libvoikko native library, either from
+     * {@code VOIKKO_LIBRARY_PATH} or by looking at common installation locations, or
+     * {@code null} if it can't be found by either method.
+     */
+    private static @Nullable String findVoikkoLibraryPath() {
+        var envPath = System.getenv("VOIKKO_LIBRARY_PATH");
+        if (envPath != null) return envPath;
+
+        for (var candidate : VOIKKO_LIBRARY_PATH_CANDIDATES)
+            if (containsVoikkoLibrary(new File(candidate)))
+                return candidate;
+
+        return null;
+    }
+
+    private static final List<String> VOIKKO_LIBRARY_PATH_CANDIDATES = List.of(
+            "/opt/homebrew/opt/libvoikko/lib", // Homebrew on Apple Silicon macOS
+            "/usr/local/opt/libvoikko/lib",    // Homebrew on Intel macOS
+            "/usr/lib/x86_64-linux-gnu",       // Debian/Ubuntu
+            "/usr/lib64",                      // Fedora/RHEL
+            "/usr/local/lib",                  // Built from source
+            "/usr/lib"
+    );
+
+    private static boolean containsVoikkoLibrary(@NotNull File dir) {
+        var files = dir.list();
+        if (files == null) return false;
+
+        for (var name : files)
+            if (name.startsWith("libvoikko."))
+                return true;
+
+        return false;
     }
 
     @Test
