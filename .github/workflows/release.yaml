@@ -1,0 +1,50 @@
+name: Release
+
+on:
+    release:
+        types: [ published ]
+
+jobs:
+    build:
+        runs-on: ubuntu-latest
+
+        steps:
+            - uses: actions/checkout@v4
+
+            - name: Set up JDK
+              uses: actions/setup-java@v4
+              with:
+                  java-version: '17'
+                  distribution: 'temurin'
+                  cache: gradle
+
+            - name: Setup gradle
+              uses: gradle/actions/setup-gradle@v4
+
+            - name: Install voikko
+              run: |
+                  sudo apt-get update
+                  sudo apt-get install -y voikko-fi libvoikko1
+
+            - name: Build and test
+              run: ./gradlew build
+              env:
+                  VOIKKO_LIBRARY_PATH: /usr/lib/x86_64-linux-gnu
+
+            - name: Publish to Maven Central
+              run: ./gradlew publishAllPublicationsToMavenCentralRepository --no-configuration-cache -PprojectVersion="${RELEASE_TAG#v}"
+              env:
+                  RELEASE_TAG: ${{ github.event.release.tag_name }}
+                  ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.OSSRH_USERNAME }}
+                  ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.OSSRH_PASSWORD }}
+                  ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
+                  ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_PASSWORD }}
+
+            - name: Upload test reports
+              if: always()
+              uses: actions/upload-artifact@v4
+              with:
+                  name: test-reports
+                  path: |
+                      **/build/reports/tests/
+                      **/build/test-results/
