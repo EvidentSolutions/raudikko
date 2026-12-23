@@ -1,9 +1,8 @@
-import java.net.URI
+import com.vanniktech.maven.publish.SonatypeHost
 
 plugins {
     `java-library`
-    `maven-publish`
-    signing
+    id("com.vanniktech.maven.publish") version "0.32.0"
 }
 
 group = "fi.evident.raudikko"
@@ -23,9 +22,6 @@ dependencies {
 }
 
 java {
-    withJavadocJar()
-    withSourcesJar()
-
     toolchain {
         languageVersion.set(JavaLanguageVersion.of(17))
         vendor.set(JvmVendorSpec.ADOPTOPENJDK)
@@ -49,55 +45,39 @@ tasks.test {
     useJUnitPlatform()
 }
 
-publishing {
-    publications {
-        create<MavenPublication>("raudikko") {
-            from(components["java"])
+mavenPublishing {
+    publishToMavenCentral(SonatypeHost.CENTRAL_PORTAL)
+    signAllPublications()
 
-            pom {
-                name.set("Raudikko")
-                description.set("Morphological analysis for Finnish")
-                url.set("https://github.com/evidentsolutions/raudikko")
-                licenses {
-                    license {
-                        name.set("GNU General Public License, version 3")
-                        url.set("https://opensource.org/licenses/GPL-3.0")
-                    }
-                }
-                developers {
-                    developer {
-                        id.set("komu")
-                        name.set("Juha Komulainen")
-                    }
-                }
-                scm {
-                    connection.set("scm:git:git@github.com:evidentsolutions/raudikko.git")
-                    developerConnection.set("scm:git:git@github.com:evidentsolutions/raudikko.git")
-                    url.set("https://github.com/evidentsolutions/raudikko")
-                }
+    coordinates(
+        groupId = "fi.evident.raudikko",
+        artifactId = "raudikko",
+        version = project.findProperty("projectVersion") as String? ?: project.version.toString()
+    )
+
+    pom {
+        name.set("Raudikko")
+        description.set("Morphological analysis for Finnish")
+        url.set("https://github.com/EvidentSolutions/raudikko")
+
+        licenses {
+            license {
+                name.set("GNU General Public License, version 3")
+                url.set("https://opensource.org/licenses/GPL-3.0")
             }
         }
-    }
 
-    if (hasProperty("sonatypeUsername")) {
-        repositories {
-            maven {
-                name = "sonatype"
-
-                url = if (version.toString().endsWith("-SNAPSHOT"))
-                    URI("https://oss.sonatype.org/content/repositories/snapshots/")
-                else
-                    URI("https://oss.sonatype.org/service/local/staging/deploy/maven2/")
-
-                credentials {
-                    username = property("sonatypeUsername") as String
-                    password = property("sonatypePassword") as String
-                }
+        developers {
+            developer {
+                id.set("komu")
+                name.set("Juha Komulainen")
             }
         }
-    }
-}
 
-signing {
-    sign(publishing.publications["raudikko"])
+        scm {
+            connection.set("scm:git:git@github.com:EvidentSolutions/raudikko.git")
+            developerConnection.set("scm:git:git@github.com:EvidentSolutions/raudikko.git")
+            url.set("https://github.com/EvidentSolutions/raudikko")
+        }
+    }
 }
